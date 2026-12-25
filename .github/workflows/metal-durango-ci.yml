@@ -36,40 +36,43 @@ jobs:
           if-no-files-found: ignore
 
   ios-build:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Check Xcode and iOS SDK
+      - name: Install LLVM and LLD toolchain
         run: |
-          xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-path
-          xcrun --sdk iphoneos --show-sdk-version
+          sudo apt-get update
+          sudo apt-get install -y clang llvm lld zip python3
+          ls -la /usr/bin/ld64.lld* /usr/bin/llvm-nm* 2>/dev/null || true
+          if ! command -v ld64.lld >/dev/null 2>&1; then
+            ALT_LD=$(command -v ld64.lld-19 || command -v ld64.lld-18 || command -v ld64.lld-17 || true)
+            if [ -n "$ALT_LD" ]; then
+              sudo ln -sf "$ALT_LD" /usr/local/bin/ld64.lld
+            fi
+          fi
+          ld64.lld --version || true
 
-      - name: Build iOS (unsigned)
+      - name: Build iOS IPA (experimental cross-link)
         shell: bash
         run: |
           if [ -f src/build.sh ]; then
             chmod +x src/build.sh
-            cd src
-            ./build.sh
+            (cd src && ./build.sh)
           else
             echo "[ERRO] src/build.sh nao encontrado!"
             exit 1
           fi
 
-      - name: Upload iOS artifacts
+      - name: Upload IPA artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: metaldurango-ios-build
+          name: metaldurango-ios-ipa
           path: |
-            *.ipa
-            build/*.ipa
-            src/*.ipa
-            src/build/*.ipa
+            src/build/MetalDurango.ipa
+            build/MetalDurango.ipa
+            src/Payload/
             Payload/
-            build/
-            src/build/
           if-no-files-found: warn
