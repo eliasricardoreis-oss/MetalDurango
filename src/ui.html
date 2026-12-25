@@ -1,0 +1,84 @@
+<meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><style>
+body{margin:0;background:#0d0d11;color:#eee;font:16px -apple-system,sans-serif;padding:env(safe-area-inset-top) 16px 100px;-webkit-user-select:none}
+h1{font-size:32px}h3{color:#888;font-size:13px;text-transform:uppercase}button,label.b{background:#2c6cf6;color:#fff;border:0;border-radius:12px;padding:12px 16px;font-size:16px}
+#g{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}.c{background:#1b1b22;border-radius:16px;padding:10px}.c i{display:block;aspect-ratio:1;background:#2a2a33;border-radius:10px;margin-bottom:8px}
+.s{background:#1b1b22;border-radius:14px}.l{display:flex;justify-content:space-between;padding:14px;border-bottom:1px solid #2a2a33}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#17171d;padding-bottom:env(safe-area-inset-bottom)}nav button{flex:1;background:none;border-radius:0}
+#j{display:none;position:fixed;inset:0;background:#000;z-index:2}#j b{position:absolute;width:54px;height:54px;border-radius:27px;background:#fff3;display:grid;place-items:center}</style>
+<section id=lib><h1>MetalDurango</h1><p><label class=b>+ Adicionar jogo<input type=file hidden onchange="add(this)"></label> <button onclick="webkit.messageHandlers.md.postMessage('metal')">Testar Metal</button> <button onclick="webkit.messageHandlers.md.postMessage('x86')">Cubo x86-64 (sem PC)</button></p><div id=g></div><p id=v style=color:#888>Nenhum jogo na biblioteca. Adicione um .zip ou .7z.</p><p id=st></p></section>
+<section id=cfg hidden><h1>Ajustes</h1><div id=o></div><p style=color:#888>Apenas interface: os ajustes ainda não fazem nada.</p></section>
+<div id=det hidden style="position:fixed;inset:0;background:#0d0d11;overflow:auto;padding:60px 16px;z-index:1"><h1 id=dn></h1><p id=de></p><button onclick=jogar()>Jogar</button> <button onclick=remover()>Remover</button> <button onclick="det.hidden=true">Voltar</button><pre id=dl style="white-space:pre-wrap;word-break:break-all;color:#888"></pre></div>
+<nav><button onclick="aba(0)">▦ Biblioteca</button><button onclick="aba(1)">⚙ Ajustes</button></nav>
+<div id=j><p style="text-align:center;color:#888"><b id=n style="position:static;display:inline;background:none"></b><br>Execução ainda não implementada<br><button onclick="j.style.display='none'">Fechar</button></p></div>
+<script>/*7Z*/</script>
+<script>
+const aba=i=>{lib.hidden=i==1;cfg.hidden=i==0};
+let db,sel;
+const mb=b=>(b/1048576).toFixed(1)+' MB';
+const tx=(m,f)=>new Promise((ok,no)=>{const t=db.transaction('j',m),r=f(t.objectStore('j'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)});
+async function listar(file){
+ const out=[],wasm=Uint8Array.from(atob(WASM),c=>c.charCodeAt(0));
+ const z=await SevenZip({wasmBinary:wasm,print:l=>out.push(l),printErr:l=>out.push(l)});
+ z.FS.writeFile('/a',new Uint8Array(await file.arrayBuffer()),{canOwn:true});
+ let cod;try{cod=z.callMain(['l','-slt','-p-','/a'])}catch(e){cod=e.status??2}
+ const i=out.indexOf('----------');
+ if(cod>1||i<0)throw new Error('arquivo inválido, incompleto ou com senha');
+ return out.slice(i+1).join('\n').split('\n\n').map(b=>Object.fromEntries(b.split('\n').filter(l=>l.includes(' = ')).map(l=>[l.slice(0,l.indexOf(' = ')),l.slice(l.indexOf(' = ')+3)])))
+  .filter(e=>e.Path&&e.Folder!='+'&&!(e.Attributes||'').startsWith('D')).map(e=>({nome:e.Path,tam:+e.Size||0}));
+}
+async function add(inp){
+ const f=inp.files[0];inp.value='';if(!f)return;
+ if(!/\.(zip|7z)$/i.test(f.name)){st.textContent='Só .zip e .7z por enquanto.';return}
+ if(f.size>700*1048576){st.textContent='Arquivo grande demais nesta versão (máximo 700 MB).';return}
+ st.textContent='Lendo '+f.name+'…';
+ try{const arqs=await listar(f);
+  await tx('readwrite',s=>s.put({nome:f.name.replace(/\.(zip|7z)$/i,''),arquivo:f,arqs}));
+  st.textContent='';await mostrar();
+ }catch(e){st.textContent='Erro: '+(e&&e.message||e)}
+}
+async function mostrar(){
+ const l=await tx('readonly',s=>s.getAll());g.textContent='';v.hidden=l.length>0;
+ for(const j_ of l){const c=g.appendChild(document.createElement('div'));c.className='c';c.innerHTML='<i></i><div></div><small></small>';
+  c.children[1].textContent=j_.nome;c.children[2].textContent=mb(j_.arquivo.size)+' · '+j_.arqs.length+' arquivos';c.onclick=()=>abrir(j_)}
+}
+function abrir(x){sel=x;dn.textContent=x.nome;
+ const exe=x.arqs.filter(a=>/\.exe$/i.test(a.nome));
+ de.textContent=exe.length?'Executáveis: '+exe.map(a=>a.nome).join(', '):'Nenhum .exe encontrado.';
+ dl.textContent=x.arqs.slice(0,200).map(a=>a.nome+'  ('+mb(a.tam)+')').join('\n')+(x.arqs.length>200?'\n…':'');det.hidden=false}
+async function jogar(){
+ const exe=sel.arqs.filter(a=>/\.exe$/i.test(a.nome)).sort((a,b)=>b.tam-a.tam)[0];
+ if(!exe){de.textContent='Não há .exe neste arquivo.';return}
+ try{de.textContent='Extraindo '+exe.nome+'…';
+  const z=await SevenZip({wasmBinary:Uint8Array.from(atob(WASM),c=>c.charCodeAt(0)),print:()=>{},printErr:()=>{}});
+  z.FS.writeFile('/a',new Uint8Array(await sel.arquivo.arrayBuffer()),{canOwn:true});
+  const pasta=exe.nome.slice(0,exe.nome.lastIndexOf('/')+1);
+  const base=a=>a.nome.split(/[\\/]/).pop().toLowerCase();
+  const crt=['ucrtbase.dll','vcruntime140.dll','msvcp140.dll','vccorlib140.dll'];
+  const sistema=/^(kernelx|kernelbase|kernel32|ntdll|combase|ws2_32|d3d11_x|mmdevapi|bcrypt|acphal|etwplus|toolhelpx)\.dll$/;
+  const achadas=crt.map(n=>sel.arqs.find(a=>base(a)==n)).filter(a=>a);
+  const dlls=[...achadas,...sel.arqs.filter(a=>/\.dll$/i.test(a.nome)&&a.nome.startsWith(pasta)&&!crt.includes(base(a))&&!sistema.test(base(a)))].slice(0,32);
+  try{z.callMain(['x','-y','-p-','-o/s','/a',exe.nome,...dlls.map(a=>a.nome)])}catch(e){}
+  const b64=nome=>{const d=z.FS.readFile('/s/'+nome);let t='';for(let i=0;i<d.length;i+=32768)t+=String.fromCharCode.apply(null,d.subarray(i,i+32768));return btoa(t)};
+  /* pastas do jogo, ao lado do .exe (limite de 220 MB para o iPhone nao matar o app) */
+  { const nb=s=>s.replace(/\\/g,'/'), raizp=nb(pasta).toLowerCase(); let total=0;
+    for(const dir of ['shaders','content','ExtraContent','PlatformContent']){ const pre=raizp+dir.toLowerCase()+'/';
+      const lista=sel.arqs.filter(a=>nb(a.nome).toLowerCase().startsWith(pre)); if(!lista.length)continue;
+      try{z.callMain(['x','-y','-p-','-o/s','/a',nb(pasta)+dir])}catch(e){}
+      for(const a of lista){ let d; try{d=z.FS.readFile('/s/'+a.nome)}catch(e){continue} if(total+d.length>220e6)break; total+=d.length;
+        webkit.messageHandlers.md.postMessage('arq:'+nb(a.nome).slice(raizp.length)+':'+b64(a.nome)); try{z.FS.unlink('/s/'+a.nome)}catch(e){} } } }
+  for(const a of dlls)webkit.messageHandlers.md.postMessage('dll:'+a.nome.split('/').pop()+':'+b64(a.nome));
+  de.textContent='Executável: '+exe.nome;{ const ir=()=>webkit.messageHandlers.md.postMessage('exe:'+b64(exe.nome));
+   /* splash do pacote: no Xbox quem mostra essa imagem e o sistema, antes do jogo desenhar */
+   const sp=sel.arqs.find(a=>a.nome.replace(/\\/g,'/').toLowerCase()==(pasta+'img/roblox.png').replace(/\\/g,'/').toLowerCase());
+   let img=null; if(sp){try{z.callMain(['x','-y','-p-','-o/s','/a',sp.nome]); img=b64(sp.nome)}catch(e){}}
+   if(!img){ir()} else { const d=document.createElement('div'); d.style='position:fixed;inset:0;z-index:99;background:#000;display:flex;align-items:center;justify-content:center';
+     d.innerHTML='<img style="max-width:100%;max-height:100%" src="data:image/png;base64,'+img+'">'; document.body.appendChild(d); setTimeout(()=>{d.remove();ir()},4000) } }
+ }catch(e){de.textContent='Erro ao extrair: '+(e&&e.message||e)}
+}
+async function remover(){await tx('readwrite',s=>s.delete(sel.id));det.hidden=true;mostrar()}
+const r=indexedDB.open('md',1);r.onupgradeneeded=()=>r.result.createObjectStore('j',{keyPath:'id',autoIncrement:true});
+r.onsuccess=()=>{db=r.result;mostrar()};r.onerror=()=>st.textContent='Não consegui abrir a biblioteca.';
+for(const[t,l]of[['Gráficos',['Renderizador: Metal','Resolução: 720p','VSync']],['Desempenho',['Limite de FPS: 30','Mostrar FPS']],['Áudio',['Volume']],['Controles',['Controles na tela','Editar layout']],['Rede',['Modo offline']],['Avançado',['Log detalhado']]])
+o.innerHTML+='<h3>'+t+'</h3><div class=s>'+l.map(x=>'<div class=l>'+x+(x.includes(':')?'<span>›</span>':'<input type=checkbox>')+'</div>').join('')+'</div>';
+for(const[t,x,y]of[['▲',70,190],['◀',20,140],['▶',120,140],['▼',70,90],['Y',-70,190],['X',-120,140],['B',-20,140],['A',-70,90]]){const b=j.appendChild(document.createElement('b'));b.textContent=t;b.style[x<0?'right':'left']=Math.abs(x)+'px';b.style.bottom=y+'px'}
+</script>

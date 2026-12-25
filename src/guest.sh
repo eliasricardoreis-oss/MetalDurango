@@ -1,0 +1,1 @@
+clang -target x86_64-unknown-none -O1 -mno-sse -mgeneral-regs-only -fno-builtin -fno-jump-tables -fpie -mno-red-zone -ffreestanding -c guest.c -o guest.o && ld.lld -T g.ld --oformat binary guest.o -o guest.bin && python3 -c "open('guest.h','w').write('static const unsigned char guest_bin[] __attribute__((aligned(16)))={%s};'%','.join(map(str,open('guest.bin','rb').read())))"

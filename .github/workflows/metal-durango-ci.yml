@@ -1,0 +1,54 @@
+name: MetalDurango CI
+
+on:
+  push:
+    branches: [ main, work/** ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host-diagnostics:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install compiler
+        run: sudo apt-get update && sudo apt-get install -y gcc make zip
+
+      - name: Run diagnostics
+        shell: bash
+        run: |
+          chmod +x scripts/diagnostico.sh
+          scripts/diagnostico.sh
+
+      - name: Upload diagnostic report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: metaldurango-diagnostics
+          path: |
+            diagnostics/
+            build/diagnostics/
+          if-no-files-found: ignore
+
+  ios-build-info:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Explain iOS build requirements
+        run: |
+          mkdir -p diagnostics
+          {
+            echo 'MetalDurango iOS build status'
+            echo 'This runner does not provide the Apple iOS SDK/signing environment.'
+            echo 'The IPA build is intentionally not claimed as successful here.'
+            echo 'See src/build.sh for the current experimental cross-link flow.'
+          } | tee diagnostics/ios-build-status.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-build-requirements
+          path: diagnostics/ios-build-status.txt
