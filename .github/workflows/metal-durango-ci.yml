@@ -41,10 +41,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install LLVM and LLD toolchain
+      - name: Install LLVM, LLD and Node toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang llvm lld zip python3
+          sudo apt-get install -y clang llvm lld zip python3 nodejs npm
           ls -la /usr/bin/ld64.lld* /usr/bin/llvm-nm* 2>/dev/null || true
           if ! command -v ld64.lld >/dev/null 2>&1; then
             ALT_LD=$(command -v ld64.lld-19 || command -v ld64.lld-18 || command -v ld64.lld-17 || true)
@@ -53,6 +53,12 @@ jobs:
             fi
           fi
           ld64.lld --version || true
+
+      - name: Install 7z-wasm dependency
+        run: |
+          mkdir -p src/z
+          npm --prefix src/z install --no-save 7z-wasm
+          ls -la src/z/node_modules/7z-wasm/7zz.umd.js
 
       - name: Build iOS IPA (experimental cross-link)
         shell: bash
