@@ -35,20 +35,41 @@ jobs:
             build/diagnostics/
           if-no-files-found: ignore
 
-  ios-build-info:
-    runs-on: ubuntu-latest
+  ios-build:
+    runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Explain iOS build requirements
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check Xcode and iOS SDK
         run: |
-          mkdir -p diagnostics
-          {
-            echo 'MetalDurango iOS build status'
-            echo 'This runner does not provide the Apple iOS SDK/signing environment.'
-            echo 'The IPA build is intentionally not claimed as successful here.'
-            echo 'See src/build.sh for the current experimental cross-link flow.'
-          } | tee diagnostics/ios-build-status.txt
-      - uses: actions/upload-artifact@v4
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Build iOS (unsigned)
+        shell: bash
+        run: |
+          if [ -f src/build.sh ]; then
+            chmod +x src/build.sh
+            cd src
+            ./build.sh
+          else
+            echo "[ERRO] src/build.sh nao encontrado!"
+            exit 1
+          fi
+
+      - name: Upload iOS artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          name: ios-build-requirements
-          path: diagnostics/ios-build-status.txt
+          name: metaldurango-ios-build
+          path: |
+            *.ipa
+            build/*.ipa
+            src/*.ipa
+            src/build/*.ipa
+            Payload/
+            build/
+            src/build/
+          if-no-files-found: warn
